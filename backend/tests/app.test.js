@@ -1,0 +1,10 @@
+const test=require('node:test');const assert=require('node:assert/strict');const request=require('supertest');
+process.env.JWT_SECRET='a-long-enough-test-secret-which-is-not-used-for-production';
+const {app,server}=require('../src/server');
+test('health endpoint returns a clear unavailable status when PostgreSQL is absent',async()=>{const r=await request(app).get('/api/health');assert.ok([200,503].includes(r.status));assert.equal(r.body.ok,r.status===200);});
+test('protected API routes reject anonymous access',async()=>{const r=await request(app).get('/api/projects');assert.equal(r.status,401);assert.equal(typeof r.body.error,'string');});
+test('dashboard data is protected by authentication',async()=>{const r=await request(app).get('/api/dashboard');assert.equal(r.status,401);});
+test('registration rejects invalid input before reaching the database',async()=>{const r=await request(app).post('/api/auth/register').send({name:'x',email:'bad',password:'short'});assert.equal(r.status,400);});
+test('login rejects absent credentials before querying',async()=>{const r=await request(app).post('/api/auth/login').send({});assert.equal(r.status,401);});
+test('task validation middleware is protected by authentication',async()=>{const r=await request(app).post('/api/projects/1/tasks').send({title:'Task',status:'invalid'});assert.equal(r.status,401);});
+test('browser requests from unlisted origins are rejected',async()=>{const r=await request(app).get('/api/health').set('Origin','https://unlisted.invalid');assert.equal(r.status,403);assert.match(r.body.error,/Origin is not allowed/);});

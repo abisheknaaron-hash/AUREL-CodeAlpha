@@ -1,0 +1,17 @@
+{
+  "name": "aurel",
+  "version": "1.0.0",
+  "description": "AUREL — collaborative project management",
+  "main": "index.js",
+  "scripts": {
+    "test": "npm.cmd test --prefix backend",
+    "start": "npm.cmd start --prefix backend",
+    "dev": "npm.cmd run dev --prefix backend",
+    "migrate": "npm.cmd run migrate --prefix backend",
+    "frontend": "npx http-server frontend -p 5500 -c-1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs"
+}
