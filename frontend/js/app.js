@@ -3,7 +3,7 @@
   const $ = (s, root=document) => root.querySelector(s);
   const state = { user:null, projects:[], project:null, tasks:[], members:[], notifications:[], view:'dashboard', socket:null, filters:{status:'',priority:'',assignee:''} };
   const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  async function api(path, opts={}) { const r=await fetch(API+path,{credentials:'include',headers:{'Content-Type':'application/json',...(opts.headers||{})},...opts}); let d={};try{d=await r.json()}catch{} if(r.status===401&&path!=='/auth/login'&&path!=='/auth/register'){showAuth();throw Error('Please sign in again.')} if(!r.ok)throw Error(d.error||`Request failed (HTTP ${r.status}).`);return d; }
+  async function api(path, opts={}) { const r=await fetch(API+path,{credentials:'include',cache:'no-store',headers:{'Content-Type':'application/json',...(opts.headers||{})},...opts}); let d={};try{d=await r.json()}catch{} if(r.status===401&&path!=='/auth/login'&&path!=='/auth/register'){showAuth();throw Error('Please sign in again.')} if(!r.ok)throw Error(d.error||`Request failed (HTTP ${r.status}).`);return d; }
   function toast(msg){const root=$('#toast-root');root.innerHTML=`<div class="toast">${esc(msg)}</div>`;setTimeout(()=>root.replaceChildren(),3200)}
   function errorBox(msg){const e=$('#auth-error');e.textContent=msg;e.classList.remove('hidden')}
   function showAuth(){state.user=null;state.socket?.disconnect();$('#workspace').classList.add('hidden');$('#auth-screen').classList.remove('hidden')}

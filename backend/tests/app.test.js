@@ -35,6 +35,7 @@ test('project, task, status, and comment notifications persist for recipients on
     if(q.startsWith('select user_id from project_members'))return result([{user_id:'2'}]);
     if(q.startsWith('insert into notifications')){const n={id:String(notificationId++),recipient_id:String(values[0]),actor_id:String(values[1]),project_id:String(values[2]),task_id:values[3]===null?null:String(values[3]),type:values[4],message:values[5],is_read:false,created_at:new Date().toISOString()};saved.push(n);return result([n]);}
     if(q.startsWith('select * from notifications where recipient_id=')){const rows=saved.filter(n=>n.recipient_id===String(values[0])).sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,100);return result(rows);}
+    if(q.startsWith('select count(*)::int as unread from notifications'))return result([{unread:saved.filter(n=>n.recipient_id===String(values[0])&&!n.is_read).length}]);
     if(q.startsWith('update notifications set is_read=true where recipient_id=')){for(const n of saved)if(n.recipient_id===String(values[0]))n.is_read=true;return result();}
     if(q.startsWith('update notifications set is_read=true where id=')){const n=saved.find(x=>x.id===String(values[0])&&x.recipient_id===String(values[1]));if(n)n.is_read=true;return result(n?[n]:[]);}
     throw new Error(`Unexpected SQL in notification test: ${q}`);
@@ -47,18 +48,20 @@ test('project, task, status, and comment notifications persist for recipients on
     r=await request(app).patch('/api/tasks/50').set(auth).send({status:'in_progress'});assert.equal(r.status,200);
     r=await request(app).post('/api/tasks/50/comments').set(auth).send({content:'A useful update'});assert.equal(r.status,201);
     r=await request(app).patch('/api/tasks/50').set(auth).send({status:'in_progress'});assert.equal(r.status,200);
+    r=await request(app).patch('/api/tasks/50').set(auth).send({assignee_id:2,status:'in_progress'});assert.equal(r.status,200);
     assert.deepEqual(saved.map(n=>n.type),['project_added','task_assigned','task_status','task_comment']);
     assert.ok(saved.every(n=>n.recipient_id==='2'));
     assert.equal(emitted.filter(x=>x.event==='notification:new'&&x.room==='user:2').length,4);
     r=await request(app).get('/api/notifications').set(auth);assert.equal(r.status,200);assert.equal(r.body.notifications.length,0);assert.equal(r.body.unread,0);
+    for(let i=0;i<101;i++)saved.push({id:String(notificationId++),recipient_id:'2',actor_id:'1',project_id:'10',task_id:null,type:'project_added',message:'Older notification',is_read:false,created_at:new Date(Date.now()-i*1000).toISOString()});
     const recipientToken=jwt.sign({id:'2'},process.env.JWT_SECRET);const recipientAuth={Authorization:`Bearer ${recipientToken}`};
-    r=await request(app).get('/api/notifications').set(recipientAuth);assert.equal(r.status,200);assert.equal(r.body.notifications.length,4);assert.equal(r.body.unread,4);
+    r=await request(app).get('/api/notifications').set(recipientAuth);assert.equal(r.status,200);assert.equal(r.headers['cache-control'],'private, no-store');assert.equal(r.body.notifications.length,100);assert.equal(r.body.unread,105);
     r=await request(app).patch(`/api/notifications/${saved[0].id}/read`).set(auth);assert.equal(r.status,404);
     r=await request(app).patch('/api/notifications/read-all').set(auth);assert.equal(r.status,200);
-    r=await request(app).get('/api/notifications').set(recipientAuth);assert.equal(r.body.unread,4);
+    r=await request(app).get('/api/notifications').set(recipientAuth);assert.equal(r.body.unread,105);
     r=await request(app).patch(`/api/notifications/${saved[0].id}/read`).set(recipientAuth);assert.equal(r.status,200);assert.equal(r.body.notification.is_read,true);
-    r=await request(app).get('/api/notifications').set(recipientAuth);assert.equal(r.body.unread,3);
+    r=await request(app).get('/api/notifications').set(recipientAuth);assert.equal(r.body.unread,104);
     r=await request(app).patch('/api/notifications/read-all').set(recipientAuth);assert.equal(r.status,200);
-    r=await request(app).get('/api/notifications').set(recipientAuth);assert.equal(r.body.notifications.length,4);assert.equal(r.body.unread,0);
+    r=await request(app).get('/api/notifications').set(recipientAuth);assert.equal(r.body.notifications.length,100);assert.equal(r.body.unread,0);
   }finally{pool.query=originalQuery;io.to=originalTo;}
 });
