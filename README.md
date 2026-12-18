@@ -163,7 +163,7 @@ The initial migration defines users, projects, project membership, tasks, commen
 
 Deployment has **not** been performed or verified as live.
 
-- `render.yaml` describes a Render Node web service for the backend. It configures `/api/health` as the health check and expects `DATABASE_URL` and `CLIENT_URL` to be supplied. It enables secure cookies and `SameSite=None` for the production service.
+- `render.yaml` describes a Render Node web service for the backend. It configures `/api/health` as the health check, expects `DATABASE_URL` to be supplied, and sets the allowed frontend origin to `https://aurel-frontend-xi.vercel.app`. It enables secure cookies and `SameSite=None` for the production service. Editing this file does not update an already-running Render service until its configuration is applied there.
 - `vercel.json` sets clean URL options and security response headers. It does not itself configure a build or the frontend output directory.
 - `frontend/js/config.js` currently defaults to the local API URL. A hosted frontend must be configured to call the deployed API; set the exact frontend origin in the API's `CLIENT_URL` allowlist and configure PostgreSQL/TLS and cookie behavior for the selected hosts.
 
