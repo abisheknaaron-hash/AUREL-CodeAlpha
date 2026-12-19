@@ -128,7 +128,7 @@ To stop either development server, focus its terminal and press **Ctrl+C**.
 | `COOKIE_SECURE` | Require HTTPS for the authentication cookie | `false` locally; `true` over HTTPS |
 | `COOKIE_SAME_SITE` | Cookie SameSite policy | `lax` locally; cross-site hosting may require `none` with `COOKIE_SECURE=true` |
 
-`frontend/js/config.js` is currently configured for the deployed Render backend (`https://aurel-backend-qdln.onrender.com/api`). For local development, temporarily set `window.AUREL_API_URL` to `http://localhost:5000/api` (without committing the local override) or define it before `config.js` runs. Never put database credentials or `JWT_SECRET` in frontend files.
+`frontend/js/config.js` is currently configured for the deployed Render backend (`https://aurel-backend-qdln.onrender.com/api`). Before using the local application, temporarily change the assignment in that file to `window.AUREL_API_URL = 'http://localhost:5000/api'`. Do not commit the local override. Never put database credentials or `JWT_SECRET` in frontend files.
 
 The root `.gitignore` excludes `.env` files and `node_modules`. Keep the real `backend/.env` out of screenshots, source control, and shared submission archives; use `.env.example` as the safe configuration reference.
 
