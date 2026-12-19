@@ -2,7 +2,7 @@
 
 AUREL is a collaborative project management tool for organizing team projects, tracking tasks, and keeping project conversations and updates together. It provides a shared project board with membership controls, task assignments, comments, notifications, and a personalized overview.
 
-This repository contains a browser-based frontend, an Express API, and a PostgreSQL schema. No hosted deployment is documented as live or verified.
+This repository contains a browser-based frontend, an Express API, and a PostgreSQL schema. Live deployment endpoints are documented in the Deployment section below.
 
 ## Features
 
@@ -31,9 +31,11 @@ There is no email invitation service, password-reset flow, or third-party accoun
 AUREL/
 ├── backend/
 │   ├── migrations/001_initial.sql  # PostgreSQL tables, constraints, and indexes
+│   ├── src/config.js               # Cookie, CORS origin, and proxy configuration
 │   ├── src/server.js               # REST API, authentication, and Socket.IO
 │   ├── src/migrate.js              # Versioned, repeat-safe migration runner
-│   ├── tests/app.test.js             # API and validation tests
+│   ├── tests/app.test.js             # API, config, and mocked notification tests
+│   ├── tests/notifications.transaction.test.js # Isolated PostgreSQL & Socket.IO E2E test
 │   ├── .env.example                 # Local configuration template (no real credentials)
 │   └── package.json
 ├── frontend/
@@ -42,6 +44,7 @@ AUREL/
 │   ├── js/app.js                    # Frontend behavior and API calls
 │   ├── js/config.js                 # Frontend API base URL
 │   └── index.html
+├── screenshots/                     # Application screenshots for submission
 ├── package.json                    # Convenience scripts for Windows
 ├── render.yaml                     # Render backend service configuration
 └── vercel.json                     # Vercel URL and response-header settings
@@ -125,7 +128,7 @@ To stop either development server, focus its terminal and press **Ctrl+C**.
 | `COOKIE_SECURE` | Require HTTPS for the authentication cookie | `false` locally; `true` over HTTPS |
 | `COOKIE_SAME_SITE` | Cookie SameSite policy | `lax` locally; cross-site hosting may require `none` with `COOKIE_SECURE=true` |
 
-The frontend API base defaults to `http://localhost:5000/api` in `frontend/js/config.js`. For another API URL, define `window.AUREL_API_URL` before `config.js` runs and point it to the API origin plus `/api`. Never put database credentials or `JWT_SECRET` in frontend files.
+`frontend/js/config.js` is currently configured for the deployed Render backend (`https://aurel-backend-qdln.onrender.com/api`). For local development, temporarily set `window.AUREL_API_URL` to `http://localhost:5000/api` (without committing the local override) or define it before `config.js` runs. Never put database credentials or `JWT_SECRET` in frontend files.
 
 The root `.gitignore` excludes `.env` files and `node_modules`. Keep the real `backend/.env` out of screenshots, source control, and shared submission archives; use `.env.example` as the safe configuration reference.
 
@@ -153,36 +156,40 @@ node --check backend\src\server.js
 node --check backend\src\migrate.js
 ```
 
-The current automated tests cover database health reporting, protected-route authentication, invalid registration/login input, task-route authentication, and rejection of unlisted browser origins. They do not provide full browser end-to-end coverage or exercise project/task persistence against a dedicated integration-test database. Run the app against a configured local PostgreSQL database to check those flows.
+The backend test suite (`node --test`) contains 15 tests:
+- 14 tests in `backend/tests/app.test.js` covering health reporting, protected-route authentication, invalid registration/login input, task-route authentication, CORS origin restriction, cookie/SameSite/proxy config, and mocked notification workflows.
+- 1 isolated PostgreSQL end-to-end test in `backend/tests/notifications.transaction.test.js` (enabled when `AUREL_TEST_DATABASE_URL` points to a disposable loopback database matching `/aurel_notifications_e2e_test_<8 hex chars>`) covering authentication cookies, project/task/comment permissions, transaction rollbacks on notification insert failures, recipient isolation, read state, member removal cleanup, and Socket.IO room/event delivery.
+
+Never point `AUREL_TEST_DATABASE_URL` at a shared or production database.
 
 ## Database
 
 The initial migration defines users, projects, project membership, tasks, comments, and notifications, including foreign keys, uniqueness and status/role checks, cascade behavior, and supporting indexes. Migrations are applied in filename order and tracked in `schema_migrations`. Running the migration command again skips already recorded files; no setup instruction in this README deletes or resets database data.
 
-## Deployment status and configuration
+## Deployment
 
-Deployment has **not** been performed or verified as live.
+- **Production frontend (Vercel):** https://aurel-frontend-xi.vercel.app/ (serves the `frontend` directory)
+- **Production backend (Render):** https://aurel-backend-qdln.onrender.com (serves the `backend` directory)
+- **Health endpoint:** https://aurel-backend-qdln.onrender.com/api/health
+- **GitHub repository:** https://github.com/abisheknaaron-hash/AUREL-CodeAlpha.git
 
-- `render.yaml` describes a Render Node web service for the backend. It configures `/api/health` as the health check, expects `DATABASE_URL` to be supplied, and sets the allowed frontend origin to `https://aurel-frontend-xi.vercel.app`. It enables secure cookies and `SameSite=None` for the production service. Editing this file does not update an already-running Render service until its configuration is applied there.
-- `vercel.json` sets clean URL options and security response headers. It does not itself configure a build or the frontend output directory.
-- `frontend/js/config.js` currently defaults to the local API URL. A hosted frontend must be configured to call the deployed API; set the exact frontend origin in the API's `CLIENT_URL` allowlist and configure PostgreSQL/TLS and cookie behavior for the selected hosts.
+Configuration files:
 
-Before deploying, verify the frontend output directory and API URL in the hosting settings, configure secrets in the hosting provider (not in repository files), run migrations against the intended database, and test login, cookies, CORS, and database-backed project flows over HTTPS. No production URL is claimed here.
+- `render.yaml` configures the Render Node web service for the backend (`rootDir: backend`), sets `/api/health` as the health check, sets `CLIENT_URL` to `https://aurel-frontend-xi.vercel.app`, and enables secure `SameSite=None` cookies for cross-origin HTTPS requests.
+- `vercel.json` configures clean URLs and security response headers (`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`).
+- `frontend/js/config.js` points to `https://aurel-backend-qdln.onrender.com/api`.
+
+Always store `DATABASE_URL`, `JWT_SECRET`, and other secrets in the hosting provider's environment settings—never in repository files.
 
 ## CodeAlpha submission screenshots
 
-Capture screenshots from the running local application after starting the frontend and API. Use real project data created in the app; do not edit counts or insert mock statistics just for screenshots. Use a demonstration account and non-sensitive names/text. Keep browser developer tools, personal notifications, credentials, `.env` files, and unrelated desktop content out of the images.
+The repository includes the following screenshots in `screenshots/`:
 
-On Windows, press **Win+Shift+S** to open Snipping Tool, select the application area, and save clear PNG images in a separate submission folder. Use a consistent browser zoom and window size. Refresh after changing viewport size so the layout is fully rendered.
+- `screenshots/01-login.png` — Sign-in screen with AUREL branding
+- `screenshots/02-overview.png` — Personalized workspace overview dashboard
+- `screenshots/03-projects.png` — Projects listing view
+- `screenshots/04-task-board.png` — Project Kanban task board
+- `screenshots/05-task-details.png` — Task details modal and comment conversation
+- `screenshots/06-notifications.png` — Notifications view
 
-Suggested checklist:
-
-- [ ] **Sign in:** show the AUREL branding and login form without entering or displaying credentials.
-- [ ] **Registration:** show the registration state and branding without personal information.
-- [ ] **Overview:** show the personalized welcome and real summary cards, recent projects, assigned tasks, and recent activity. If the demo account has no data, capture the genuine empty state instead.
-- [ ] **Project board:** show a project name, board columns, and task cards using demonstration data.
-- [ ] **Task details:** show a task with status/priority and its comment thread, using non-sensitive sample text entered through the app.
-- [ ] **Notifications:** show the notifications view with only demonstration activity.
-- [ ] **Responsive layout:** capture the overview or sign-in page at a phone-width viewport and confirm text and controls remain visible.
-
-Review each image before submission to ensure it is legible, does not expose secrets or real user data, and accurately represents the running application.
+If you recapture screenshots, use a demonstration account and non-sensitive sample data, and keep browser developer tools, credentials, `.env` files, and personal data out of the images.

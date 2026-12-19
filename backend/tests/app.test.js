@@ -19,7 +19,7 @@ test('allowed origins are parsed and remain explicitly restricted',()=>{assert.d
 test('Render trusts one proxy hop while local development trusts no proxy',()=>{assert.equal(getTrustProxySetting({NODE_ENV:'production'}),1);assert.equal(getTrustProxySetting({NODE_ENV:'development'}),false);assert.equal(app.get('trust proxy'),getTrustProxySetting(process.env));});
 
 test('project, task, status, and comment notifications persist for recipients only and support read updates',async()=>{
-  const originalQuery=pool.query;const originalTo=io.to;const saved=[];const emitted=[];let notificationId=1;let task={id:'50',project_id:'10',title:'Prepare launch',description:'',status:'todo',priority:'medium',assignee_id:'2',created_by:'1',due_date:null};
+  const originalQuery=pool.query;const originalConnect=pool.connect;const originalTo=io.to;const saved=[];const emitted=[];let notificationId=1;let task={id:'50',project_id:'10',title:'Prepare launch',description:'',status:'todo',priority:'medium',assignee_id:'2',created_by:'1',due_date:null};
   const result=(rows=[])=>({rows,rowCount:rows.length});
   pool.query=async(sql,values=[])=>{
     const q=sql.replace(/\s+/g,' ').trim().toLowerCase();
@@ -40,6 +40,7 @@ test('project, task, status, and comment notifications persist for recipients on
     if(q.startsWith('update notifications set is_read=true where id=')){const n=saved.find(x=>x.id===String(values[0])&&x.recipient_id===String(values[1]));if(n)n.is_read=true;return result(n?[n]:[]);}
     throw new Error(`Unexpected SQL in notification test: ${q}`);
   };
+  pool.connect=async()=>({query:async(sql,values=[])=>{const q=sql.trim().toLowerCase();if(['begin','commit','rollback'].includes(q))return result();return pool.query(sql,values);},release(){}});
   io.to=room=>({emit:(event,payload)=>emitted.push({room,event,payload})});
   try{
     const token=jwt.sign({id:'1'},process.env.JWT_SECRET);const auth={Authorization:`Bearer ${token}`};
@@ -63,5 +64,5 @@ test('project, task, status, and comment notifications persist for recipients on
     r=await request(app).get('/api/notifications').set(recipientAuth);assert.equal(r.body.unread,104);
     r=await request(app).patch('/api/notifications/read-all').set(recipientAuth);assert.equal(r.status,200);
     r=await request(app).get('/api/notifications').set(recipientAuth);assert.equal(r.body.notifications.length,100);assert.equal(r.body.unread,0);
-  }finally{pool.query=originalQuery;io.to=originalTo;}
+  }finally{pool.query=originalQuery;pool.connect=originalConnect;io.to=originalTo;}
 });
